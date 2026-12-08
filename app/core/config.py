@@ -13,7 +13,8 @@ class Settings(BaseSettings):
     pinecone_index_name: str = "fde-it-support-rag"
     pinecone_namespace: str = "company-it-kb"
     embedding_model: str = "models/gemini-embedding-001"
-    GEMINI_model: str = "Flashlight-1.0"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-3.8-flash,gemini-4-hydrogen,gemini-flash-latest"
     top_k: int = 4
     max_retries: int = 1
     admin_api_key: str = "change-me"
