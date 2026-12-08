@@ -11,7 +11,9 @@
     closeInspectorBtn: document.getElementById("close-inspector-btn"),
 
     healthBadge: document.getElementById("health-badge"),
+    healthDot: document.getElementById("health-dot"),
     healthText: document.getElementById("health-text"),
+    healthTag: document.getElementById("health-tag"),
     clearChatBtn: document.getElementById("clear-chat-btn"),
 
     chatMessages: document.getElementById("chat-messages"),
@@ -19,25 +21,38 @@
     chatForm: document.getElementById("chat-form"),
     questionInput: document.getElementById("question-input"),
     sendBtn: document.getElementById("send-btn"),
-    composerMeta: document.querySelector(".composer-meta"),
     composerHint: document.getElementById("composer-hint"),
+    composerError: document.getElementById("composer-error"),
     charCount: document.getElementById("char-count"),
 
+    pipelineSteps: document.getElementById("pipeline-steps"),
+    workflowStateChip: document.getElementById("workflow-state-chip"),
+    traceStatusDot: document.getElementById("trace-status-dot"),
+    traceStatus: document.getElementById("trace-status"),
+    finalSourceValue: document.getElementById("final-source-value"),
+    metricsGrid: document.getElementById("metrics-grid"),
+    metricSteps: document.getElementById("metric-steps"),
+    metricLatency: document.getElementById("metric-latency"),
+    metricSources: document.getElementById("metric-sources"),
+    rewrittenQueryBox: document.getElementById("rewritten-query-box"),
+    rewrittenQueryText: document.getElementById("rewritten-query-text"),
+    traceBlock: document.getElementById("trace-block"),
+    traceList: document.getElementById("trace-list"),
+    citationsBlock: document.getElementById("citations-block"),
+    citationsList: document.getElementById("citations-list"),
+
+    ingestModal: document.getElementById("ingest-modal"),
+    openIngestModalBtn: document.getElementById("open-ingest-modal-btn"),
+    closeIngestModalBtn: document.getElementById("close-ingest-modal-btn"),
     ingestForm: document.getElementById("ingest-form"),
     adminKeyInput: document.getElementById("admin-key-input"),
     toggleKeyBtn: document.getElementById("toggle-key-btn"),
     dropzone: document.getElementById("dropzone"),
     docFileInput: document.getElementById("doc-file-input"),
     selectedFileInfo: document.getElementById("selected-file-info"),
+    clearFileBtn: document.getElementById("clear-file-btn"),
     ingestBtn: document.getElementById("ingest-btn"),
     ingestStatus: document.getElementById("ingest-status"),
-
-    pipelineSteps: document.getElementById("pipeline-steps"),
-    inspectorSourcePill: document.getElementById("inspector-source-pill"),
-    rewrittenQueryBox: document.getElementById("rewritten-query-box"),
-    rewrittenQueryText: document.getElementById("rewritten-query-text"),
-    traceList: document.getElementById("trace-list"),
-    citationsList: document.getElementById("citations-list"),
   };
 
   const SOURCE_LABELS = {
@@ -53,6 +68,7 @@
     isSending: false,
     isUploading: false,
     selectedFile: null,
+    elapsedTimer: null,
   };
 
   /* ---------- Utilities ---------- */
@@ -86,10 +102,48 @@
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 
+  function formatLatency(ms) {
+    if (typeof ms !== "number" || Number.isNaN(ms)) return "\u2014";
+    return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
+  }
+
   function basename(path) {
     if (!path) return "Source";
     const parts = String(path).split(/[/\\]/);
     return parts[parts.length - 1] || path;
+  }
+
+  function createSvgIcon(type) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.9");
+    svg.setAttribute("aria-hidden", "true");
+    svg.classList.add("ui-icon");
+
+    const addPath = (d) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    };
+
+    if (type === "copy") {
+      addPath("M9 9h10v11H9z");
+      addPath("M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1");
+    } else if (type === "check") {
+      addPath("M5 12l5 5L20 7");
+    } else if (type === "alert") {
+      addPath("M12 9v4M12 17h.01");
+      addPath("M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z");
+    } else if (type === "doc") {
+      addPath("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z");
+      addPath("M14 2v6h6");
+    } else if (type === "globe") {
+      addPath("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z");
+      addPath("M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z");
+    }
+    return svg;
   }
 
   function appendInlineFormatting(parent, text) {
@@ -126,6 +180,8 @@
     const lines = text.split(/\r?\n/);
     let currentList = null;
     let listType = null;
+    let inCodeBlock = false;
+    let codeLines = [];
 
     function flushList() {
       if (currentList) {
@@ -135,8 +191,36 @@
       }
     }
 
+    function flushCodeBlock() {
+      if (codeLines.length > 0) {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.textContent = codeLines.join("\n");
+        pre.appendChild(code);
+        container.appendChild(pre);
+        codeLines = [];
+      }
+    }
+
     for (const line of lines) {
       const trimmed = line.trim();
+
+      if (trimmed.startsWith("```")) {
+        flushList();
+        if (inCodeBlock) {
+          flushCodeBlock();
+          inCodeBlock = false;
+        } else {
+          inCodeBlock = true;
+        }
+        continue;
+      }
+
+      if (inCodeBlock) {
+        codeLines.push(line);
+        continue;
+      }
+
       if (!trimmed) {
         flushList();
         continue;
@@ -165,20 +249,30 @@
         currentList.appendChild(li);
       } else {
         flushList();
+        const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
         const p = document.createElement("p");
-        appendInlineFormatting(p, trimmed);
+        if (headingMatch) {
+          const strong = document.createElement("strong");
+          appendInlineFormatting(strong, headingMatch[1]);
+          p.appendChild(strong);
+        } else {
+          appendInlineFormatting(p, trimmed);
+        }
         container.appendChild(p);
       }
     }
 
+    flushCodeBlock();
     flushList();
   }
 
   function scrollToBottom() {
-    elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+    window.requestAnimationFrame(() => {
+      elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+    });
   }
 
-  /* ---------- Responsive Drawers ---------- */
+  /* ---------- Drawers & Modal ---------- */
 
   function closeDrawers() {
     elements.sidebar.classList.remove("is-open");
@@ -192,38 +286,62 @@
     elements.backdrop.classList.add("is-visible");
   }
 
+  function openIngestModal() {
+    closeDrawers();
+    elements.ingestModal.hidden = false;
+    elements.adminKeyInput.focus({ preventScroll: true });
+  }
+
+  function closeIngestModal() {
+    elements.ingestModal.hidden = true;
+  }
+
   /* ---------- Health Check ---------- */
 
   async function checkHealth() {
-    elements.healthBadge.className = "health-badge is-checking";
-    elements.healthText.textContent = "Checking API...";
+    elements.healthDot.className = "status-dot is-checking";
+    elements.healthTag.className = "health-tag";
+    elements.healthTag.textContent = "Checking";
     try {
       const res = await fetch("/api/health");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.status === "ok") {
-        elements.healthBadge.className = "health-badge is-online";
-        elements.healthText.textContent = "API Online";
+        elements.healthDot.className = "status-dot is-online";
+        elements.healthTag.className = "health-tag is-online";
+        elements.healthTag.textContent = "Online";
+        elements.healthBadge.title = `${data.service || "API"}: Online`;
       } else {
         throw new Error("Unexpected status");
       }
     } catch {
-      elements.healthBadge.className = "health-badge is-offline";
-      elements.healthText.textContent = "API Offline";
+      elements.healthDot.className = "status-dot is-offline";
+      elements.healthTag.className = "health-tag is-offline";
+      elements.healthTag.textContent = "Offline";
+      elements.healthBadge.title = "Backend API Offline";
     }
   }
 
-  /* ---------- Inspector & Pipeline Visualizer ---------- */
+  /* ---------- Workflow & Agent Trace ---------- */
 
-  function resetPipeline() {
-    const nodes = elements.pipelineSteps.querySelectorAll(".pipeline-node");
-    nodes.forEach((node) => {
-      node.className = "pipeline-node";
-    });
+  function stopElapsedTimer() {
+    if (state.elapsedTimer) {
+      window.clearInterval(state.elapsedTimer);
+      state.elapsedTimer = null;
+    }
   }
 
-  function updatePipeline(trace, sourceUsed) {
-    resetPipeline();
+  function resetWorkflow() {
+    const nodes = elements.pipelineSteps.querySelectorAll(".workflow-step");
+    nodes.forEach((node) => {
+      node.className = "workflow-step";
+    });
+    elements.workflowStateChip.className = "workflow-chip";
+    elements.workflowStateChip.textContent = "Idle";
+  }
+
+  function updateWorkflow(trace, sourceUsed) {
+    resetWorkflow();
     const traceText = (trace || []).join("\n");
 
     const states = {
@@ -231,7 +349,6 @@
       retrieve_kb: "is-skipped",
       grade_kb: "is-skipped",
       search_web: "is-skipped",
-      grade_web: "is-skipped",
       rewrite: "is-skipped",
       answer: "is-skipped",
     };
@@ -250,19 +367,17 @@
     if (/Web fallback/i.test(traceText)) {
       states.search_web = "is-warn";
     }
-    if (/Web evidence grade → GOOD/i.test(traceText)) {
-      states.grade_web = "is-success";
-    } else if (/Web evidence grade → WEAK/i.test(traceText)) {
-      states.grade_web = "is-warn";
-    }
     if (/Query rewrite/i.test(traceText)) {
       states.rewrite = "is-active";
     }
-
     if (sourceUsed === "private_kb" || sourceUsed === "direct") {
       states.answer = "is-success";
+      elements.workflowStateChip.className = "workflow-chip is-done";
+      elements.workflowStateChip.textContent = "Grounded";
     } else if (sourceUsed === "web_search" || sourceUsed === "insufficient_evidence") {
       states.answer = "is-warn";
+      elements.workflowStateChip.className = "workflow-chip is-warn";
+      elements.workflowStateChip.textContent = sourceUsed === "web_search" ? "Fallback" : "Stopped";
     }
 
     Object.entries(states).forEach(([step, cls]) => {
@@ -271,35 +386,78 @@
     });
   }
 
+  function setRunningTraceState(startedAt) {
+    stopElapsedTimer();
+    resetWorkflow();
+    const routeNode = elements.pipelineSteps.querySelector('[data-step="route"]');
+    if (routeNode) routeNode.classList.add("is-active");
+
+    elements.workflowStateChip.className = "workflow-chip is-running";
+    elements.workflowStateChip.textContent = "Running";
+    elements.traceStatusDot.className = "trace-status-dot is-running";
+    elements.traceStatus.className = "trace-status is-running";
+    elements.traceStatus.textContent = "Running LangGraph workflow (0.0s)...";
+
+    state.elapsedTimer = window.setInterval(() => {
+      const sec = ((performance.now() - startedAt) / 1000).toFixed(1);
+      elements.traceStatus.textContent = `Running LangGraph workflow (${sec}s)...`;
+    }, 200);
+
+    elements.finalSourceValue.className = "final-source-value";
+    elements.finalSourceValue.textContent = "Evaluating...";
+    elements.metricsGrid.hidden = true;
+    elements.rewrittenQueryBox.hidden = true;
+    elements.traceBlock.hidden = true;
+    elements.citationsBlock.hidden = true;
+  }
+
   function renderInspector(turn) {
+    stopElapsedTimer();
+
     if (!turn) {
-      resetPipeline();
-      elements.inspectorSourcePill.className = "source-pill pill-muted";
-      elements.inspectorSourcePill.textContent = "Waiting";
+      resetWorkflow();
+      elements.traceStatusDot.className = "trace-status-dot";
+      elements.traceStatus.className = "trace-status";
+      elements.traceStatus.textContent = "No request yet.";
+      elements.finalSourceValue.className = "final-source-value";
+      elements.finalSourceValue.textContent = "\u2014";
+      elements.metricsGrid.hidden = true;
       elements.rewrittenQueryBox.hidden = true;
       elements.rewrittenQueryText.textContent = "";
-
+      elements.traceBlock.hidden = true;
       elements.traceList.innerHTML = "";
-      const emptyTrace = document.createElement("li");
-      emptyTrace.className = "trace-empty";
-      emptyTrace.textContent = "Send a message to inspect the agent's decision trace.";
-      elements.traceList.appendChild(emptyTrace);
-
+      elements.citationsBlock.hidden = true;
       elements.citationsList.innerHTML = "";
-      const emptyCitation = document.createElement("li");
-      emptyCitation.className = "trace-empty";
-      emptyCitation.textContent = "Cited internal documents or web pages will appear here.";
-      elements.citationsList.appendChild(emptyCitation);
       return;
     }
 
-    const { question, response } = turn;
+    const { question, response, latencyMs } = turn;
     const sourceUsed = response.source_used || "direct";
+    const trace = Array.isArray(response.trace) ? response.trace : [];
+    const citations = Array.isArray(response.citations) ? response.citations : [];
 
-    updatePipeline(response.trace, sourceUsed);
+    updateWorkflow(trace, sourceUsed);
 
-    elements.inspectorSourcePill.className = `source-pill source-${sourceUsed}`;
-    elements.inspectorSourcePill.textContent = SOURCE_LABELS[sourceUsed] || sourceUsed;
+    elements.traceStatusDot.className = "trace-status-dot is-done";
+    elements.traceStatus.className = "trace-status";
+    elements.traceStatus.textContent = `Completed ${trace.length} ${trace.length === 1 ? "step" : "steps"} in ${formatLatency(latencyMs)}.`;
+
+    elements.finalSourceValue.textContent = SOURCE_LABELS[sourceUsed] || sourceUsed;
+    elements.finalSourceValue.className = "final-source-value";
+    if (sourceUsed === "private_kb") {
+      elements.finalSourceValue.classList.add("is-kb");
+    } else if (sourceUsed === "web_search") {
+      elements.finalSourceValue.classList.add("is-web");
+    } else if (sourceUsed === "direct") {
+      elements.finalSourceValue.classList.add("is-direct");
+    } else if (sourceUsed === "insufficient_evidence") {
+      elements.finalSourceValue.classList.add("is-error");
+    }
+
+    elements.metricsGrid.hidden = false;
+    elements.metricSteps.textContent = String(trace.length);
+    elements.metricLatency.textContent = formatLatency(latencyMs);
+    elements.metricSources.textContent = String(citations.length);
 
     if (response.rewritten_query && response.rewritten_query.trim() !== question.trim()) {
       elements.rewrittenQueryBox.hidden = false;
@@ -310,13 +468,8 @@
     }
 
     elements.traceList.innerHTML = "";
-    const trace = Array.isArray(response.trace) ? response.trace : [];
-    if (trace.length === 0) {
-      const emptyTrace = document.createElement("li");
-      emptyTrace.className = "trace-empty";
-      emptyTrace.textContent = "No trace steps returned.";
-      elements.traceList.appendChild(emptyTrace);
-    } else {
+    if (trace.length > 0) {
+      elements.traceBlock.hidden = false;
       trace.forEach((step, idx) => {
         const li = document.createElement("li");
         li.className = "trace-item";
@@ -332,19 +485,13 @@
         li.append(num, text);
         elements.traceList.appendChild(li);
       });
+    } else {
+      elements.traceBlock.hidden = true;
     }
 
     elements.citationsList.innerHTML = "";
-    const citations = Array.isArray(response.citations) ? response.citations : [];
-    if (citations.length === 0) {
-      const emptyCitation = document.createElement("li");
-      emptyCitation.className = "trace-empty";
-      emptyCitation.textContent =
-        sourceUsed === "direct"
-          ? "Direct response required no document or web retrieval."
-          : "No citations returned for this answer.";
-      elements.citationsList.appendChild(emptyCitation);
-    } else {
+    if (citations.length > 0) {
+      elements.citationsBlock.hidden = false;
       citations.forEach((cite) => {
         const li = document.createElement("li");
         li.className = "citation-item";
@@ -374,6 +521,8 @@
 
         elements.citationsList.appendChild(li);
       });
+    } else {
+      elements.citationsBlock.hidden = true;
     }
   }
 
@@ -390,9 +539,7 @@
   /* ---------- Chat Rendering ---------- */
 
   function appendUserMessage(question) {
-    if (elements.welcomeState) {
-      elements.welcomeState.hidden = true;
-    }
+    elements.clearChatBtn.hidden = false;
 
     const row = document.createElement("div");
     row.className = "message-row is-user";
@@ -404,18 +551,11 @@
     const card = document.createElement("div");
     card.className = "message-card";
 
-    const meta = document.createElement("div");
-    meta.className = "message-meta";
-    const author = document.createElement("span");
-    author.className = "message-author";
-    author.textContent = "Employee";
-    meta.appendChild(author);
-
     const body = document.createElement("div");
     body.className = "message-body";
     renderFormattedText(body, question);
 
-    card.append(meta, body);
+    card.appendChild(body);
     row.append(avatar, card);
     elements.chatMessages.appendChild(row);
     scrollToBottom();
@@ -432,22 +572,21 @@
     const card = document.createElement("div");
     card.className = "message-card";
 
-    const meta = document.createElement("div");
-    meta.className = "message-meta";
-    const author = document.createElement("span");
-    author.className = "message-author";
-    author.textContent = "IT Support Copilot";
-    meta.appendChild(author);
-
     const body = document.createElement("div");
     body.className = "message-body";
+
+    const thinking = document.createElement("div");
+    thinking.className = "thinking-row";
     const dots = document.createElement("div");
     dots.className = "typing-dots";
-    dots.setAttribute("aria-label", "Thinking");
+    dots.setAttribute("aria-hidden", "true");
     dots.innerHTML = "<span></span><span></span><span></span>";
-    body.appendChild(dots);
+    const label = document.createElement("span");
+    label.textContent = "Routing and checking company knowledge...";
+    thinking.append(dots, label);
 
-    card.append(meta, body);
+    body.appendChild(thinking);
+    card.appendChild(body);
     row.append(avatar, card);
     elements.chatMessages.appendChild(row);
     scrollToBottom();
@@ -461,33 +600,70 @@
     const card = row.querySelector(".message-card");
     card.innerHTML = "";
 
-    const { response } = turn;
+    const { response, latencyMs } = turn;
     const sourceUsed = response.source_used || "direct";
+    const answerText = response.answer || "No response text returned.";
 
     const meta = document.createElement("div");
     meta.className = "message-meta";
 
+    const metaLeft = document.createElement("div");
+    metaLeft.className = "message-meta-left";
+
     const author = document.createElement("span");
     author.className = "message-author";
-    author.textContent = "IT Support Copilot";
+    author.textContent = "Enterprise Knowledge Copilot";
 
     const badge = document.createElement("span");
     badge.className = `source-pill source-${sourceUsed}`;
     badge.textContent = SOURCE_LABELS[sourceUsed] || sourceUsed;
 
-    meta.append(author, badge);
+    const latencySpan = document.createElement("span");
+    latencySpan.className = "message-latency";
+    latencySpan.textContent = formatLatency(latencyMs);
+
+    metaLeft.append(author, badge, latencySpan);
+
+    const metaActions = document.createElement("div");
+    metaActions.className = "message-meta-actions";
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "copy-btn";
+    copyBtn.setAttribute("aria-label", "Copy answer");
+    copyBtn.append(createSvgIcon("copy"), document.createTextNode("Copy"));
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(answerText);
+        copyBtn.innerHTML = "";
+        copyBtn.classList.add("is-copied");
+        copyBtn.append(createSvgIcon("check"), document.createTextNode("Copied"));
+        window.setTimeout(() => {
+          copyBtn.innerHTML = "";
+          copyBtn.classList.remove("is-copied");
+          copyBtn.append(createSvgIcon("copy"), document.createTextNode("Copy"));
+        }, 1600);
+      } catch {
+        // Clipboard permission unavailable
+      }
+    });
+
+    metaActions.appendChild(copyBtn);
+    meta.append(metaLeft, metaActions);
     card.appendChild(meta);
 
     const body = document.createElement("div");
     body.className = "message-body";
-    renderFormattedText(body, response.answer || "No response text returned.");
+    renderFormattedText(body, answerText);
     card.appendChild(body);
 
     if (sourceUsed === "web_search") {
       const caution = document.createElement("div");
       caution.className = "message-caution";
-      caution.textContent =
-        "External web information was used because the private company KB did not contain sufficient evidence. Confirm with IT before modifying company-managed systems.";
+      const cautionText = document.createElement("span");
+      cautionText.textContent =
+        "External web information was used because the private company KB did not contain sufficient evidence. Verify with IT before changing company-managed systems.";
+      caution.append(createSvgIcon("alert"), cautionText);
       card.appendChild(caution);
     }
 
@@ -506,12 +682,12 @@
           a.href = safeUrl;
           a.target = "_blank";
           a.rel = "noopener noreferrer";
-          a.textContent = `Web: ${label}`;
+          a.append(createSvgIcon("globe"), document.createTextNode(label));
           citeBar.appendChild(a);
         } else {
           const span = document.createElement("span");
           span.className = "citation-chip";
-          span.textContent = `KB: ${label}`;
+          span.append(createSvgIcon("doc"), document.createTextNode(label));
           citeBar.appendChild(span);
         }
       });
@@ -535,7 +711,8 @@
     card.appendChild(footer);
   }
 
-  function populateAssistantError(row, errorMessage) {
+  function populateAssistantError(row, errorMessage, failedQuestion) {
+    stopElapsedTimer();
     row.classList.remove("is-pending");
     row.classList.add("is-error");
 
@@ -545,15 +722,17 @@
     const meta = document.createElement("div");
     meta.className = "message-meta";
 
+    const metaLeft = document.createElement("div");
+    metaLeft.className = "message-meta-left";
     const author = document.createElement("span");
     author.className = "message-author";
-    author.textContent = "IT Support Copilot";
+    author.textContent = "Enterprise Knowledge Copilot";
 
     const badge = document.createElement("span");
     badge.className = "source-pill source-insufficient_evidence";
     badge.textContent = "Request Failed";
-
-    meta.append(author, badge);
+    metaLeft.append(author, badge);
+    meta.appendChild(metaLeft);
 
     const body = document.createElement("div");
     body.className = "message-body";
@@ -561,7 +740,29 @@
     p.textContent = errorMessage;
     body.appendChild(p);
 
-    card.append(meta, body);
+    const footer = document.createElement("div");
+    footer.className = "message-footer";
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "retry-btn";
+    retryBtn.textContent = "Retry question";
+    retryBtn.addEventListener("click", () => {
+      if (!state.isSending) {
+        submitQuestion(failedQuestion);
+      }
+    });
+    footer.appendChild(retryBtn);
+
+    card.append(meta, body, footer);
+
+    resetWorkflow();
+    elements.workflowStateChip.className = "workflow-chip";
+    elements.workflowStateChip.textContent = "Error";
+    elements.traceStatusDot.className = "trace-status-dot is-error";
+    elements.traceStatus.className = "trace-status";
+    elements.traceStatus.textContent = "Request failed.";
+    elements.finalSourceValue.className = "final-source-value is-error";
+    elements.finalSourceValue.textContent = "Error";
   }
 
   /* ---------- Chat Actions ---------- */
@@ -569,19 +770,26 @@
   function autoResizeTextarea() {
     const el = elements.questionInput;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 136)}px`;
   }
 
-  function updateComposerCounter() {
+  function updateComposerFooter() {
     const len = elements.questionInput.value.length;
-    elements.charCount.textContent = `${len} / 3000`;
-    elements.composerMeta.classList.remove("is-error");
-    elements.composerHint.textContent = "Press Enter to send, Shift+Enter for new line";
+    elements.composerError.hidden = true;
+    elements.composerError.textContent = "";
+    elements.composerHint.hidden = false;
+    if (len >= 1500) {
+      elements.charCount.hidden = false;
+      elements.charCount.textContent = `${len} / 3000`;
+    } else {
+      elements.charCount.hidden = true;
+    }
   }
 
   function showComposerError(msg) {
-    elements.composerMeta.classList.add("is-error");
-    elements.composerHint.textContent = msg;
+    elements.composerHint.hidden = true;
+    elements.composerError.hidden = false;
+    elements.composerError.textContent = msg;
   }
 
   async function submitQuestion(rawQuestion) {
@@ -590,12 +798,12 @@
 
     if (question.length < 2) {
       showComposerError("Please enter at least 2 characters.");
-      elements.questionInput.focus();
+      elements.questionInput.focus({ preventScroll: true });
       return;
     }
     if (question.length > 3000) {
       showComposerError("Question must be 3000 characters or fewer.");
-      elements.questionInput.focus();
+      elements.questionInput.focus({ preventScroll: true });
       return;
     }
 
@@ -603,11 +811,13 @@
     elements.sendBtn.disabled = true;
     elements.questionInput.value = "";
     autoResizeTextarea();
-    updateComposerCounter();
+    updateComposerFooter();
     closeDrawers();
 
     appendUserMessage(question);
     const pendingRow = appendPendingAssistant();
+    const startedAt = performance.now();
+    setRunningTraceState(startedAt);
 
     try {
       const res = await fetch("/api/chat", {
@@ -621,10 +831,12 @@
         throw new Error(extractErrorMessage(data, `Server returned ${res.status}`));
       }
 
+      const latencyMs = performance.now() - startedAt;
       const turn = {
         id: `turn-${Date.now()}-${Math.random().toString(16).slice(2, 7)}`,
         question,
         response: data,
+        latencyMs,
       };
       state.turns.push(turn);
       populateAssistantRow(pendingRow, turn);
@@ -632,13 +844,14 @@
     } catch (err) {
       populateAssistantError(
         pendingRow,
-        err && err.message ? err.message : "Unable to reach the copilot backend."
+        err && err.message ? err.message : "Unable to reach the copilot backend.",
+        question
       );
     } finally {
       state.isSending = false;
       elements.sendBtn.disabled = false;
       scrollToBottom();
-      elements.questionInput.focus();
+      elements.questionInput.focus({ preventScroll: true });
     }
   }
 
@@ -647,11 +860,9 @@
     state.turns = [];
     state.activeTurnId = null;
 
-    const rows = elements.chatMessages.querySelectorAll(".message-row");
+    const rows = elements.chatMessages.querySelectorAll(".message-row:not(.is-welcome)");
     rows.forEach((row) => row.remove());
-    if (elements.welcomeState) {
-      elements.welcomeState.hidden = false;
-    }
+    elements.clearChatBtn.hidden = true;
     renderInspector(null);
   }
 
@@ -669,6 +880,7 @@
       elements.docFileInput.value = "";
       elements.dropzone.classList.remove("has-file");
       elements.selectedFileInfo.textContent = "No file selected";
+      elements.clearFileBtn.hidden = true;
       return;
     }
 
@@ -683,6 +895,7 @@
     state.selectedFile = file;
     elements.dropzone.classList.add("has-file");
     elements.selectedFileInfo.textContent = `${file.name} (${formatBytes(file.size)})`;
+    elements.clearFileBtn.hidden = false;
     setIngestStatus("", "");
   }
 
@@ -695,7 +908,7 @@
 
     if (!adminKey) {
       setIngestStatus("error", "Enter your X-Admin-Key before uploading.");
-      elements.adminKeyInput.focus();
+      elements.adminKeyInput.focus({ preventScroll: true });
       return;
     }
     if (!file) {
@@ -708,7 +921,8 @@
 
     state.isUploading = true;
     elements.ingestBtn.disabled = true;
-    setIngestStatus("loading", `Uploading and indexing ${file.name}...`);
+    elements.ingestBtn.textContent = "Indexing into Pinecone...";
+    setIngestStatus("loading", `Uploading and chunking ${file.name}...`);
 
     try {
       const res = await fetch("/api/ingest", {
@@ -735,6 +949,7 @@
     } finally {
       state.isUploading = false;
       elements.ingestBtn.disabled = false;
+      elements.ingestBtn.textContent = "Upload & Index Document";
     }
   }
 
@@ -747,7 +962,7 @@
 
   elements.questionInput.addEventListener("input", () => {
     autoResizeTextarea();
-    updateComposerCounter();
+    updateComposerFooter();
   });
 
   elements.questionInput.addEventListener("keydown", (event) => {
@@ -764,6 +979,14 @@
       const q = btn.getAttribute("data-question");
       if (q) submitQuestion(q);
     });
+  });
+
+  elements.openIngestModalBtn.addEventListener("click", openIngestModal);
+  elements.closeIngestModalBtn.addEventListener("click", closeIngestModal);
+  elements.ingestModal.addEventListener("click", (event) => {
+    if (event.target === elements.ingestModal) {
+      closeIngestModal();
+    }
   });
 
   elements.toggleKeyBtn.addEventListener("click", () => {
@@ -788,6 +1011,11 @@
   elements.docFileInput.addEventListener("change", () => {
     const file = elements.docFileInput.files && elements.docFileInput.files[0];
     if (file) setSelectedFile(file);
+  });
+
+  elements.clearFileBtn.addEventListener("click", () => {
+    setSelectedFile(null);
+    setIngestStatus("", "");
   });
 
   elements.dropzone.addEventListener("dragover", (event) => {
@@ -815,7 +1043,10 @@
   elements.backdrop.addEventListener("click", closeDrawers);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeDrawers();
+    if (event.key === "Escape") {
+      closeDrawers();
+      closeIngestModal();
+    }
   });
 
   checkHealth();

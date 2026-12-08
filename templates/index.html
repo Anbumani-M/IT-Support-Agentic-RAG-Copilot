@@ -1,282 +1,309 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ app_name | default("Enterprise IT Support Agentic RAG Copilot") }}</title>
-  <link rel="stylesheet" href="/static/css/style.css" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ app_name | default("IT Support Agentic RAG") }}</title>
+    <link rel="stylesheet" href="/static/css/style.css" />
 </head>
+
 <body>
-  <div class="app-shell">
-    <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+    <div class="app-shell">
+        <div class="backdrop" id="backdrop" aria-hidden="true"></div>
 
-    <!-- Left Sidebar: Document Ingestion & Quick Demo Prompts -->
-    <aside class="sidebar" id="sidebar" aria-label="Knowledge Base and Demo Controls">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">IT</div>
-        <div class="brand-copy">
-          <span class="brand-title">IT Support Copilot</span>
-          <span class="brand-subtitle">Agentic RAG Workbench</span>
-        </div>
-        <button type="button" class="icon-btn mobile-only" id="close-sidebar-btn" aria-label="Close sidebar">
-          &times;
-        </button>
-      </div>
+        <!-- Left Rail: Identity, Live Workflow Rail, Knowledge Base Action -->
+        <aside class="sidebar" id="sidebar" aria-label="Workflow and Knowledge Base Controls">
+            <div class="sidebar-top">
+                <div class="sidebar-header-row">
 
-      <section class="sidebar-card" aria-labelledby="ingest-heading">
-        <div class="card-header">
-          <h2 id="ingest-heading">Add Company Document</h2>
-          <span class="pill pill-muted">.pdf .txt .md .docx</span>
-        </div>
-        <p class="card-help">
-          Upload internal IT policies or runbooks to chunk and index them into the private Pinecone knowledge base.
-        </p>
+                    <button type="button" class="icon-btn mobile-only" id="close-sidebar-btn"
+                        aria-label="Close sidebar">
+                        &times;
+                    </button>
+                </div>
 
-        <form id="ingest-form" novalidate>
-          <div class="field">
-            <label for="admin-key-input">Admin Key (<code>X-Admin-Key</code>)</label>
-            <div class="input-with-action">
-              <input
-                id="admin-key-input"
-                type="password"
-                autocomplete="off"
-                placeholder="Enter admin API key"
-                required
-              />
-              <button
-                type="button"
-                class="text-action-btn"
-                id="toggle-key-btn"
-                aria-label="Show admin key"
-                aria-pressed="false"
-              >
-                Show
-              </button>
+                <div class="brand-lockup">
+                    <h1 class="sidebar-title">
+                        IT Support<br />Agentic RAG
+                    </h1>
+                    <p class="sidebar-desc">
+                        Private company knowledge first. External web fallback only when internal evidence is weak.
+                    </p>
+                </div>
+
+                <section class="workflow-card" aria-labelledby="workflow-heading">
+                    <div class="workflow-card-head">
+                        <h2 id="workflow-heading">LangGraph Workflow</h2>
+                        <span class="workflow-chip" id="workflow-state-chip">Idle</span>
+                    </div>
+                    <ol class="workflow-list" id="pipeline-steps">
+                        <li class="workflow-step" data-step="route">
+                            <span class="step-marker" aria-hidden="true"></span>
+                            <span class="step-content">
+                                <span class="step-title">1. Route question</span>
+                                <span class="step-caption">Classify KB vs direct chat</span>
+                            </span>
+                        </li>
+                        <li class="workflow-step" data-step="retrieve_kb">
+                            <span class="step-marker" aria-hidden="true"></span>
+                            <span class="step-content">
+                                <span class="step-title">2. Retrieve private KB</span>
+                                <span class="step-caption">Pinecone semantic lookup</span>
+                            </span>
+                        </li>
+                        <li class="workflow-step" data-step="grade_kb">
+                            <span class="step-marker" aria-hidden="true"></span>
+                            <span class="step-content">
+                                <span class="step-title">3. Grade evidence</span>
+                                <span class="step-caption">Verify answer sufficiency</span>
+                            </span>
+                        </li>
+                        <li class="workflow-step" data-step="search_web">
+                            <span class="step-marker" aria-hidden="true"></span>
+                            <span class="step-content">
+                                <span class="step-title">4. Web fallback if weak</span>
+                                <span class="step-caption">Tavily vendor search</span>
+                            </span>
+                        </li>
+                        <li class="workflow-step" data-step="rewrite">
+                            <span class="step-marker" aria-hidden="true"></span>
+                            <span class="step-content">
+                                <span class="step-title">5. Rewrite &amp; retry</span>
+                                <span class="step-caption">Refine query on weak match</span>
+                            </span>
+                        </li>
+                        <li class="workflow-step" data-step="answer">
+                            <span class="step-marker" aria-hidden="true"></span>
+                            <span class="step-content">
+                                <span class="step-title">6. Grounded answer</span>
+                                <span class="step-caption">Cited response synthesis</span>
+                            </span>
+                        </li>
+                    </ol>
+                </section>
             </div>
-          </div>
 
-          <div class="field">
-            <label for="doc-file-input">Policy or Runbook File</label>
-            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose or drop a document to upload">
-              <input
-                id="doc-file-input"
-                type="file"
-                accept=".pdf,.txt,.md,.docx"
-                hidden
-              />
-              <span class="dropzone-icon" aria-hidden="true">&#8682;</span>
-              <span class="dropzone-title">Drop file here or click to browse</span>
-              <span class="dropzone-meta" id="selected-file-info">No file selected</span>
+            <div class="sidebar-bottom">
+                <div class="kb-status-row" id="kb-status-row">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        aria-hidden="true">
+                        <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+                        <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+                        <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"></path>
+                    </svg>
+                    <span>Pinecone Private KB</span>
+                </div>
+                <button type="button" class="add-doc-btn" id="open-ingest-modal-btn">
+                    <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        aria-hidden="true">
+                        <path d="M12 5v14M5 12h14"></path>
+                    </svg>
+                    <span>Add Company Document</span>
+                </button>
             </div>
-          </div>
+        </aside>
 
-          <button type="submit" class="btn btn-secondary btn-full" id="ingest-btn">
-            Upload &amp; Index Document
-          </button>
+        <!-- Center Workspace: Header, Transcript, Prompt Pills, Composer -->
+        <main class="chat-panel">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="icon-btn mobile-only" id="open-sidebar-btn" aria-label="Open sidebar">
+                        &#9776;
+                    </button>
+                    <div class="copilot-status" id="health-badge" title="Checking API status">
+                        <span class="status-dot is-checking" id="health-dot" aria-hidden="true"></span>
+                        <span class="topbar-title" id="health-text">Enterprise Knowledge Copilot</span>
+                        <span class="health-tag" id="health-tag">Checking</span>
+                    </div>
+                </div>
+                <div class="topbar-actions">
+                    <button type="button" class="clear-btn" id="clear-chat-btn" hidden>
+                        New Chat
+                    </button>
+                    <button type="button" class="mode-pill tablet-only" id="toggle-inspector-btn">
+                        Agent Trace
+                    </button>
+                    <span class="mode-pill desktop-only-pill">Agentic RAG</span>
+                </div>
+            </header>
 
-          <div class="status-banner" id="ingest-status" role="status" aria-live="polite" hidden></div>
-        </form>
-      </section>
+            <section class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Conversation">
+                <div class="message-row is-assistant is-welcome" id="welcome-state">
+                    <div class="message-avatar" aria-hidden="true">AI</div>
+                    <div class="message-card">
+                        <div class="welcome-header">
+                            <p class="welcome-title">How can I help with IT support?</p>
+                            <span class="welcome-pill">KB + Web Verified</span>
+                        </div>
+                        <p class="welcome-subtitle">
+                            Try: &ldquo;How do I connect to the company VPN?&rdquo; or ask a question that may require
+                            current external vendor information.
+                        </p>
+                        <div class="welcome-highlights">
+                            <span><strong>Private KB First:</strong> VPN, password, MFA &amp; runbooks</span>
+                            <span><strong>Transparent Routing:</strong> Live grade &amp; source trace</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-      <section class="sidebar-card" aria-labelledby="demos-heading">
-        <div class="card-header">
-          <h2 id="demos-heading">Try Demo Scenarios</h2>
+            <footer class="composer-wrap">
+                <div class="composer-shell">
+                    <div class="prompt-pills" aria-label="Sample prompts">
+                        <button type="button" class="prompt-pill" data-question="How do I connect to the company VPN?">
+                            <span class="pill-dot dot-kb" aria-hidden="true"></span>
+                            How do I connect to the company VPN?
+                        </button>
+                        <button type="button" class="prompt-pill" data-question="What is our password reset policy?">
+                            <span class="pill-dot dot-kb" aria-hidden="true"></span>
+                            What is our password reset policy?
+                        </button>
+                        <button type="button" class="prompt-pill"
+                            data-question="What is the latest Microsoft Teams outage guidance?">
+                            <span class="pill-dot dot-web" aria-hidden="true"></span>
+                            What is the latest Microsoft Teams outage guidance?
+                        </button>
+                    </div>
+
+                    <form class="composer" id="chat-form" novalidate>
+                        <textarea id="question-input" rows="1" maxlength="3000"
+                            placeholder="Ask an IT support question..."
+                            aria-label="Ask an IT support question"></textarea>
+                        <button type="submit" class="ask-btn" id="send-btn" aria-label="Ask Agent">
+                            <span class="ask-btn-label">Ask<br />Agent</span>
+                            <svg class="ask-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2" aria-hidden="true">
+                                <path d="M5 12h14M13 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                    </form>
+
+                    <div class="composer-footer">
+                        <span class="composer-hint" id="composer-hint">Press <kbd>Enter</kbd> to send &middot;
+                            <kbd>Shift + Enter</kbd> for new line</span>
+                        <span class="composer-error" id="composer-error" role="alert" hidden></span>
+                        <span class="char-count" id="char-count" hidden>0 / 3000</span>
+                    </div>
+                </div>
+            </footer>
+        </main>
+
+        <!-- Right Rail: Agent Trace & Grounding Inspector -->
+        <aside class="inspector" id="inspector" aria-label="Agent Trace">
+            <div class="inspector-header">
+                <div>
+                    <h2>Agent Trace</h2>
+                    <p class="inspector-subtitle">Watch LangGraph decisions while the request runs.</p>
+                </div>
+                <button type="button" class="icon-btn tablet-only" id="close-inspector-btn"
+                    aria-label="Close Agent Trace">
+                    &times;
+                </button>
+            </div>
+
+            <div class="trace-status-bar">
+                <span class="trace-status-dot" id="trace-status-dot" aria-hidden="true"></span>
+                <p class="trace-status" id="trace-status">No request yet.</p>
+            </div>
+
+            <section class="final-source-card" aria-label="Final Source">
+                <span class="final-source-label">FINAL SOURCE</span>
+                <span class="final-source-value" id="final-source-value">&mdash;</span>
+            </section>
+
+            <div class="metrics-grid" id="metrics-grid" hidden>
+                <div class="metric-card">
+                    <span class="metric-label">Steps</span>
+                    <span class="metric-value" id="metric-steps">0</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Latency</span>
+                    <span class="metric-value" id="metric-latency">&mdash;</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-label">Sources</span>
+                    <span class="metric-value" id="metric-sources">0</span>
+                </div>
+            </div>
+
+            <section class="inspector-block" id="rewritten-query-box" hidden>
+                <h3>Rewritten Query</h3>
+                <code class="rewritten-code" id="rewritten-query-text"></code>
+            </section>
+
+            <section class="inspector-block" id="trace-block" hidden>
+                <h3>Decision Steps</h3>
+                <ol class="trace-list" id="trace-list"></ol>
+            </section>
+
+            <section class="inspector-block" id="citations-block" hidden>
+                <h3>Cited Sources</h3>
+                <ul class="citations-list" id="citations-list"></ul>
+            </section>
+        </aside>
+    </div>
+
+    <!-- Document Ingestion Modal -->
+    <div class="modal-overlay" id="ingest-modal" role="dialog" aria-modal="true" aria-labelledby="ingest-heading"
+        hidden>
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="ingest-heading">Add Company Document</h2>
+                    <p class="modal-subtitle">Chunk and index internal policies into Pinecone for immediate retrieval.
+                    </p>
+                </div>
+                <button type="button" class="icon-btn" id="close-ingest-modal-btn"
+                    aria-label="Close document upload modal">
+                    &times;
+                </button>
+            </div>
+
+            <form id="ingest-form" novalidate>
+                <div class="field">
+                    <label for="admin-key-input">Admin Key (<code>X-Admin-Key</code>)</label>
+                    <div class="input-with-action">
+                        <input id="admin-key-input" type="password" autocomplete="off" placeholder="Enter admin API key"
+                            required />
+                        <button type="button" class="text-action-btn" id="toggle-key-btn" aria-label="Show admin key"
+                            aria-pressed="false">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="doc-file-input">Document File <span class="label-muted">(.pdf, .txt, .md,
+                            .docx)</span></label>
+                    <div class="dropzone" id="dropzone" tabindex="0" role="button"
+                        aria-label="Choose or drop a document to upload">
+                        <input id="doc-file-input" type="file" accept=".pdf,.txt,.md,.docx" hidden />
+                        <div class="dropzone-badge" aria-hidden="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.9">
+                                <path d="M12 16V4M7 9l5-5 5 5"></path>
+                                <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path>
+                            </svg>
+                        </div>
+                        <span class="dropzone-title">Drop file here or click to browse</span>
+                        <span class="dropzone-meta" id="selected-file-info">No file selected</span>
+                    </div>
+                    <button type="button" class="clear-file-btn" id="clear-file-btn" hidden>
+                        Remove selected file
+                    </button>
+                </div>
+
+                <button type="submit" class="modal-submit-btn" id="ingest-btn">
+                    Upload &amp; Index Document
+                </button>
+
+                <div class="status-banner" id="ingest-status" role="status" aria-live="polite" hidden></div>
+            </form>
         </div>
-        <div class="demo-list">
-          <button
-            type="button"
-            class="demo-btn"
-            data-question="How do I connect to the company VPN from home?"
-          >
-            <span class="demo-tag tag-kb">Private KB</span>
-            <span class="demo-text">How do I connect to the company VPN from home?</span>
-          </button>
-          <button
-            type="button"
-            class="demo-btn"
-            data-question="Can IT support ask me to share my MFA code?"
-          >
-            <span class="demo-tag tag-kb">Policy</span>
-            <span class="demo-text">Can IT support ask me to share my MFA code?</span>
-          </button>
-          <button
-            type="button"
-            class="demo-btn"
-            data-question="What is the latest Microsoft Teams outage guidance?"
-          >
-            <span class="demo-tag tag-web">Web Fallback</span>
-            <span class="demo-text">What is the latest Microsoft Teams outage guidance?</span>
-          </button>
-          <button
-            type="button"
-            class="demo-btn"
-            data-question="My work communication app is acting strange after the new update. What should I do?"
-          >
-            <span class="demo-tag tag-rewrite">Query Rewrite</span>
-            <span class="demo-text">My work communication app is acting strange after the new update...</span>
-          </button>
-          <button
-            type="button"
-            class="demo-btn"
-            data-question="Hello!"
-          >
-            <span class="demo-tag tag-direct">Direct</span>
-            <span class="demo-text">Hello!</span>
-          </button>
-        </div>
-      </section>
-    </aside>
+    </div>
 
-    <!-- Center: Main Chat Workspace -->
-    <main class="chat-panel">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" class="icon-btn mobile-only" id="open-sidebar-btn" aria-label="Open sidebar">
-            &#9776;
-          </button>
-          <div>
-            <h1>{{ app_name | default("Enterprise IT Support Agentic RAG Copilot") }}</h1>
-            <p class="topbar-subtitle">Searches trusted company docs first, grades evidence, and falls back to web search only when needed.</p>
-          </div>
-        </div>
-        <div class="topbar-actions">
-          <span class="health-badge is-checking" id="health-badge" aria-live="polite">
-            <span class="health-dot" aria-hidden="true"></span>
-            <span id="health-text">Checking API...</span>
-          </span>
-          <button type="button" class="btn btn-ghost btn-sm tablet-only" id="toggle-inspector-btn">
-            Decision Path
-          </button>
-          <button type="button" class="btn btn-ghost btn-sm" id="clear-chat-btn">
-            Clear Chat
-          </button>
-        </div>
-      </header>
-
-      <section class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Conversation">
-        <div class="welcome-state" id="welcome-state">
-          <div class="welcome-badge">Agentic RAG Active</div>
-          <h2>How can I help with IT support today?</h2>
-          <p>
-            Ask about VPN access, password resets, MFA policies, laptop troubleshooting, or current vendor outages.
-            Every response shows its retrieval path and cited sources.
-          </p>
-          <div class="starter-grid">
-            <button type="button" class="starter-card" data-question="How do I connect to the company VPN from home?">
-              <strong>VPN Setup</strong>
-              <span>How do I connect to the company VPN from home?</span>
-            </button>
-            <button type="button" class="starter-card" data-question="How do I reset my company password?">
-              <strong>Password Policy</strong>
-              <span>How do I reset my company password?</span>
-            </button>
-            <button type="button" class="starter-card" data-question="What should I do if my company laptop is lost or stolen?">
-              <strong>Lost Device</strong>
-              <span>What should I do if my company laptop is lost or stolen?</span>
-            </button>
-            <button type="button" class="starter-card" data-question="What is the latest Microsoft Teams outage guidance?">
-              <strong>Live Vendor Status</strong>
-              <span>What is the latest Microsoft Teams outage guidance?</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <footer class="composer-wrap">
-        <form class="composer" id="chat-form" novalidate>
-          <div class="composer-input-row">
-            <textarea
-              id="question-input"
-              rows="1"
-              maxlength="3000"
-              placeholder="Ask an IT support question..."
-              aria-label="Ask an IT support question"
-            ></textarea>
-            <button type="submit" class="btn btn-primary" id="send-btn">
-              Send
-            </button>
-          </div>
-          <div class="composer-meta">
-            <span id="composer-hint">Press Enter to send, Shift+Enter for new line</span>
-            <span id="char-count">0 / 3000</span>
-          </div>
-        </form>
-      </footer>
-    </main>
-
-    <!-- Right Panel: Agentic Workflow Trace & Citations Inspector -->
-    <aside class="inspector" id="inspector" aria-label="Decision Path and Sources">
-      <div class="inspector-header">
-        <div>
-          <h2>Decision Path</h2>
-          <p>Live LangGraph execution trace &amp; grounded sources</p>
-        </div>
-        <button type="button" class="icon-btn tablet-only" id="close-inspector-btn" aria-label="Close inspector">
-          &times;
-        </button>
-      </div>
-
-      <section class="inspector-section">
-        <h3>Workflow Route</h3>
-        <div class="pipeline" id="pipeline-steps">
-          <div class="pipeline-node" data-step="route">
-            <span class="node-dot"></span>
-            <span class="node-label">1. Route Question</span>
-          </div>
-          <div class="pipeline-node" data-step="retrieve_kb">
-            <span class="node-dot"></span>
-            <span class="node-label">2. Retrieve Private KB</span>
-          </div>
-          <div class="pipeline-node" data-step="grade_kb">
-            <span class="node-dot"></span>
-            <span class="node-label">3. Grade KB Evidence</span>
-          </div>
-          <div class="pipeline-node" data-step="search_web">
-            <span class="node-dot"></span>
-            <span class="node-label">4. Tavily Web Fallback</span>
-          </div>
-          <div class="pipeline-node" data-step="grade_web">
-            <span class="node-dot"></span>
-            <span class="node-label">5. Grade Web Evidence</span>
-          </div>
-          <div class="pipeline-node" data-step="rewrite">
-            <span class="node-dot"></span>
-            <span class="node-label">6. Rewrite Query</span>
-          </div>
-          <div class="pipeline-node" data-step="answer">
-            <span class="node-dot"></span>
-            <span class="node-label">7. Final Response</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="inspector-section">
-        <div class="section-row">
-          <h3>Selected Turn</h3>
-          <span class="source-pill pill-muted" id="inspector-source-pill">Waiting</span>
-        </div>
-        <div class="rewritten-box" id="rewritten-query-box" hidden>
-          <span class="rewritten-label">Rewritten Query</span>
-          <code id="rewritten-query-text"></code>
-        </div>
-      </section>
-
-      <section class="inspector-section">
-        <h3>Execution Trace</h3>
-        <ol class="trace-list" id="trace-list">
-          <li class="trace-empty">Send a message to inspect the agent's decision trace.</li>
-        </ol>
-      </section>
-
-      <section class="inspector-section">
-        <h3>Sources &amp; Citations</h3>
-        <ul class="citations-list" id="citations-list">
-          <li class="trace-empty">Cited internal documents or web pages will appear here.</li>
-        </ul>
-      </section>
-    </aside>
-  </div>
-
-  <script src="/static/js/app.js" defer></script>
+    <script src="/static/js/app.js" defer></script>
 </body>
+
 </html>
